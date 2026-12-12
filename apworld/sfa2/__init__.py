@@ -273,4 +273,5 @@ class SFA2World(World):
             "lock_super": int(bool(self.options.lock_super)),
             "characters": self.characters,
             "goal_characters": self.goal_characters,
+            "death_link": int(bool(self.options.death_link)),
         }

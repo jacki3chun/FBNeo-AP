@@ -18,6 +18,9 @@ Finding the addresses (tools/ramscan, see each game's `tools/ramscan/games/<rom>
 6. **Meter**: the address and the level a super needs. Confirm a capped meter blocks the super.
 7. **Arcade length and clear**: play arcade to the end (`scan.lua`, all wins) and note the fight count,
    hidden fights and how the ending shows in memory.
+8. **Fight lost** (DeathLink sends on it): what marks a lost fight. With rounds, P2's round wins reaching
+   the needed count; without, find a flag (`scan.lua` with `winners` including a 2 and `log_changes`).
+   Also note any recoverable ("red") health next to life: a received death sets both (`life_backup`).
 
 Bridge and AP tests (all required):
 
@@ -27,10 +30,12 @@ Bridge and AP tests (all required):
 | **Locked cursor hold** | `tools/test_select_hold.lua` | idle 45 s on a locked character: no auto-pick |
 | Seed generation | `ArchipelagoGenerate.exe` (free_pick + per_character YAMLs) | the world generates |
 | End to end | `tools/test_e2e_<rom>.lua` + server + client | events become checks; items reach the game live |
+| **DeathLink** | `tools/test_deathlink.lua` | a received death drops P1 to 1 health; the lost fight it causes is marked `dl=1` (not sent back) |
+| DeathLink, both ways | two clients with `death_link: true` on one server | losing a fight kills the other slot, and the other way round |
 | Tracker | open the client on a seed (free_pick and per_character) | buttons, super, characters, fights light up |
 | Played session | the user plays | it feels right; nothing the scripts missed |
 
-After any bridge change, rerun the bridge test and the hold test of **every** supported game.
+After any bridge change, rerun the bridge test, the hold test and the DeathLink test of **every** supported game.
 
 ## Results
 
@@ -70,3 +75,15 @@ After any bridge change, rerun the bridge test and the hold test of **every** su
 | 2026-12-12 | Tracker in the client | ok (screenshots of the connected client) |
 | 2026-12-12 | Client Launch game button (user, from the Archipelago Launcher) | ok after fix: scripts now go to emulator\fbneo\fbneoap and are passed as a relative path (FBNeo read "-AP" in %APPDATA%\FBNeo-AP as an option) |
 | | Played session | not yet |
+
+### DeathLink (2026-12-12, test_deathlink.lua)
+| Game | Death received (P1 to 1 health) | Lost event dl=1 (no bounce) |
+|---|---|---|
+| ssf2t | PASS | PASS |
+| sfa2 | PASS (red health 1 too) | PASS |
+| vsav | PASS (red health 1 too) | PASS (loss flag 0xFF87B0) |
+
+After the DeathLink bridge changes: ssf2t test_bridge 14/14, test_sfa2 8/8; seed with all three games and
+`death_link: true` generates (slot data has it). Hold test: ssf2t PASS, vsav PASS (a first vsav run failed
+only because the cursor was moved by hand), sfa2 cut off by the run's time limit (its select hold is also
+covered by test_sfa2). Not run yet: DeathLink both ways with two clients.

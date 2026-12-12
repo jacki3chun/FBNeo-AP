@@ -40,6 +40,7 @@ return {
   arcade_fights = 7,     -- [ok] fight index 0..6; the last opponent depends on the character
   fight_by_index = true, -- fight checks from the fight index (no round counter)
   full_life = 288,
+  life_backup = 2,      -- red (recoverable) health right after life; DeathLink sets both
   clear_state = {addr = STATE, value = 0x0A},
 
   human = real_game,
@@ -57,6 +58,7 @@ return {
   addr = {
     player_base = {P1, P2},
     life        = 0x50,     -- word [ok] 288 full; negative after a KO
+    playing     = 0x3B0,    -- [ok] 01 in a fight, 00 the moment P1 loses (DeathLink sends on it)
     character   = 0x382,    -- byte [ok] P1 0xFF8782 follows the select cursor; P2 0xFF8B82 opponent
     fight_index = 0xFF8115, -- byte [ok] 0-based arcade fight
   },

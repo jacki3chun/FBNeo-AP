@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from Options import Choice, DefaultOnToggle, OptionGroup, OptionSet, PerGameCommonOptions, Range, Toggle
+from Options import Choice, DeathLink, DefaultOnToggle, OptionGroup, OptionSet, PerGameCommonOptions, Range, Toggle
 
 from .ids import CHARACTERS
 
@@ -127,10 +127,12 @@ class SSF2TOptions(PerGameCommonOptions):
     include_perfect_checks: IncludePerfectChecks
     goal_characters: GoalCharacters
     fight_requirement_scale: FightRequirementScale
+    death_link: DeathLink
 
 
 option_groups = [
     OptionGroup("Characters", [CharacterMode, LockCharacters, IncludedCharacters, StartingCharacters]),
     OptionGroup("Locks", [LockButtons, StartingButton, EarlyButtons, LockSuper]),
     OptionGroup("Checks and goal", [IncludeRoundChecks, IncludePerfectChecks, GoalCharacters, FightRequirementScale]),
+    OptionGroup("Multiworld", [DeathLink]),
 ]

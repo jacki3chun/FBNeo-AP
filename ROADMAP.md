@@ -42,6 +42,11 @@ e2e passed; select hold passed. Not tested: that a capped meter blocks EX/ES mov
   starts FBNeo with a relative script path (FBNeo reads "-x" inside its arguments as options).
   Tested by the user from the Archipelago Launcher.
 
+## DeathLink — done
+Option `death_link` in every game. Sends on a lost arcade fight (round wins, or the profile's `playing`
+flag); a received death sets P1 (and red) health to 1 in the next live round. Scripted test passes in all
+three games; two-client test not run yet.
+
 ## Next steps
 - First release: one zip with every game's apworld.
 - Played sessions for Alpha 2 and Vampire Savior.

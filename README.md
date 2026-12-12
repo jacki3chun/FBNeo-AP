@@ -26,6 +26,10 @@ Each game has two modes (`character_mode`):
 
 The goal is to clear arcade with a set number of different characters.
 
+**DeathLink** (`death_link: true`): losing an arcade fight sends a death to the other DeathLink players; a
+death you receive drops your fighter to 1 health in the next round. A loss caused by a received death isn't
+sent back.
+
 ## Playing
 
 You need Windows, [Fightcade](https://www.fightcade.com/) and [Archipelago](https://github.com/ArchipelagoMW/Archipelago/releases) 0.6.4 or newer.

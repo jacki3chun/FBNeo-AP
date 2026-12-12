@@ -42,6 +42,7 @@ return {
   arcade_fights = 8,    -- [ok] fight index 0..7; the final boss depends on the character
   rounds_to_win = 2,
   full_life = 144,      -- [ok]
+  life_backup = 2,      -- red (recoverable) health right after life; DeathLink sets both
   meter_full = 48,      -- [ok] level 1 of 3 (meter 0..144). Capped at 47 a super motion does
                         --   nothing; at 144 it fires and uses 48 (probe_sfa2.lua). Custom combos
                         --   also need level 1, so the same lock covers them

@@ -10,9 +10,13 @@
 --                   round  fight=<n> round=<r> char=<id> opp=<id> perfect=0/1
 --                   fight  n=<n> char=<id> opp=<id>        (arcade fight n won, 1-based)
 --                   clear  char=<id>                       (final fight won)
---                   lost   n=<n> char=<id> opp=<id>        (arcade fight n lost)
+--                   lost   n=<n> char=<id> opp=<id> dl=0/1 (arcade fight n lost; dl=1: a DeathLink
+--                          hit this fight, so the client doesn't send a death back)
 --   inbox.txt       written by the client: notices to show, "<id>|<text>" per line.
 --   inbox_done.txt  appended here: ids of notices already shown.
+--   deaths.txt      written by the client: DeathLinks received, "<id>|<source>" per line. Each drops
+--                   P1 to 1 health in the next live round.
+--   deaths_done.txt appended here: ids of deaths taken.
 local M = {}
 
 local PROTOCOL = 1
@@ -27,6 +31,7 @@ local unlocked_buttons, unlocked_chars, super_unlocked, super_chars = {}, {}, tr
 local frame = 0
 local prev = {}
 local notices, shown = {}, {}
+local deaths_taken, pending_deaths, death_this_fight = {}, 0, false
 local current_notice, notice_left = nil, 0
 local status = ""
 local fighting, select_locked = false, false -- computed in after(), used by draw()
@@ -101,6 +106,20 @@ local function poll_inbox()
   end
 end
 
+local function poll_deaths()
+  local text = read_file(datadir .. "deaths.txt")
+  if not text then return end
+  for line in text:gmatch("[^\r\n]+") do
+    local id, source = line:match("^([^|]+)|(.*)$")
+    if id and not deaths_taken[id] then
+      deaths_taken[id] = true
+      pending_deaths = pending_deaths + 1
+      notices[#notices + 1] = "DeathLink: " .. source
+      append_line(datadir .. "deaths_done.txt", id)
+    end
+  end
+end
+
 local function event(kind, fields)
   local parts = {kind}
   for _, kv in ipairs(fields) do parts[#parts + 1] = kv[1] .. "=" .. tostring(kv[2]) end
@@ -154,10 +173,13 @@ function M.init(profile, dir)
   ensure_dir(datadir)
   local done = read_file(datadir .. "inbox_done.txt")
   if done then for id in done:gmatch("[^\r\n]+") do shown[id] = true end end
+  local dead = read_file(datadir .. "deaths_done.txt")
+  if dead then for id in dead:gmatch("[^\r\n]+") do deaths_taken[id] = true end end
   poll_session()
 end
 
 function M.active() return session ~= nil end
+function M.in_match() return in_match() end
 
 -- Call once per frame before emulation, with any extra inputs to apply (may be nil).
 function M.before(extra)
@@ -182,7 +204,7 @@ end
 -- Call once per frame after emulation.
 function M.after()
   frame = frame + 1
-  if frame % POLL_FRAMES == 1 then poll_session(); if session then poll_inbox() end end
+  if frame % POLL_FRAMES == 1 then poll_session(); if session then poll_inbox(); poll_deaths() end end
   fighting = in_match()
   select_locked = session ~= nil and human() and on_select() and not unlocked_chars[cursor_char()]
     and cursor_char() or false
@@ -199,10 +221,22 @@ function M.after()
     end
   end
 
+  -- DeathLink received: P1 down to 1 health once a round is live (a hit then costs the round)
+  if pending_deaths > 0 and is_human and in_match() then
+    local life = rw(p1(A.life))
+    if life > 1 and life < 0x8000 then
+      ww(p1(A.life), 1)
+      if prof.life_backup then ww(p1(A.life) + prof.life_backup, 1) end
+      pending_deaths = pending_deaths - 1
+      death_this_fight = true
+    end
+  end
+
   local cur = {
     fight = rb(A.fight_index) + 1,
     char = rb(p1(A.character)), opp = rb(p2(A.character)),
     ending = prof.clear_state ~= nil and rb(prof.clear_state.addr) == prof.clear_state.value,
+    playing = A.playing and rb(p1(A.playing)) or nil,
   }
   if A.round_wins then
     cur.w1, cur.w2 = rb(p1(A.round_wins)), rb(p2(A.round_wins))
@@ -229,10 +263,16 @@ function M.after()
     end
     -- Games with hidden extra fights (Alpha 2's Akuma) clear when the ending starts instead.
     if cur.ending and not prev.ending then event("clear", {{"char", cur.char}}) end
-    if cur.w2 and cur.w2 > prev.w2 and cur.w2 == prof.rounds_to_win then
-      event("lost", {{"n", cur.fight}, {"char", cur.char}, {"opp", cur.opp}})
+    -- Fight lost: P2 took the rounds it needs, or (games without a round counter) P1's
+    -- "playing" flag dropped outside the ending
+    local lost = (cur.w2 and cur.w2 > prev.w2 and cur.w2 == prof.rounds_to_win)
+      or (cur.playing and prev.playing and prev.playing ~= 0 and cur.playing == 0 and not cur.ending and in_match())
+    if lost then
+      event("lost", {{"n", cur.fight}, {"char", cur.char}, {"opp", cur.opp}, {"dl", death_this_fight and 1 or 0}})
+      death_this_fight = false
     end
   end
+  if cur.fight ~= prev.fight then death_this_fight = false end
   prev = cur
 end
 

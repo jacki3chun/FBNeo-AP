@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from Options import Choice, DefaultOnToggle, OptionGroup, OptionSet, PerGameCommonOptions, Range, Toggle
+from Options import Choice, DeathLink, DefaultOnToggle, OptionGroup, OptionSet, PerGameCommonOptions, Range, Toggle
 
 from .ids import CHARACTERS
 
@@ -112,10 +112,12 @@ class VSAVOptions(PerGameCommonOptions):
     lock_super: LockSuper
     goal_characters: GoalCharacters
     fight_requirement_scale: FightRequirementScale
+    death_link: DeathLink
 
 
 option_groups = [
     OptionGroup("Characters", [CharacterMode, LockCharacters, IncludedCharacters, StartingCharacters]),
     OptionGroup("Locks", [LockButtons, StartingButton, EarlyButtons, LockSuper]),
     OptionGroup("Checks and goal", [GoalCharacters, FightRequirementScale]),
+    OptionGroup("Multiworld", [DeathLink]),
 ]

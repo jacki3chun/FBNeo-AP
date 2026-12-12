@@ -10,10 +10,10 @@ return {
   life_max = 288,
   -- Finish rounds with a real hit (default): a time-over ends the whole match here, and health 0
   -- without a hit doesn't end the round.
-  -- winners: default all P1, to play arcade through to the end
+  winners = {1, 2, 1, 1, 1, 1, 1, 1, 1, 1}, -- fight 2 lost once (continue), then on to the end
+  log_changes = {0xFF87B0, 0xFF8605}, -- loss candidates
   stop_frame = 30000,
   select_timer = 0xFF8426, -- byte [ok] 30 -> 0 once a second on select, then 10 -> 0 for speed select
-  select_hold = {addr = 0xFF8426, value = 0x1E, size = 1, seconds = 45, after = 0},
   watch = {{name = "meter 850A", addr = 0xFF850A}, {name = "stocks 8509", addr = 0xFF8509},
     {name = "fight 8115", addr = 0xFF8115}},
   state = 0xFF8005,  -- 02 select, 04 fight (same engine as Alpha 2)

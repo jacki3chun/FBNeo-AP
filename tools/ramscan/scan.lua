@@ -43,6 +43,7 @@ local bars, was_negative, pause_until = 0, {false, false}, nil
 local hold_select = nil        -- {addr, value, size} held each frame while set
 local watch_max = {}           -- per round: max value of each cfg.watch entry
 local last_state = nil
+local last_change = {}
 
 local function script()
   wait(60)
@@ -100,6 +101,15 @@ emu.registerafter(function()
   if cfg.state then
     local st = rb(cfg.state)
     if st ~= last_state then log(string.format("state %02X -> %02X", last_state or 0, st)); last_state = st end
+  end
+  -- cfg.log_changes: addresses whose every change is logged (with the fight index and state)
+  for _, a in ipairs(cfg.log_changes or {}) do
+    local v = rb(a)
+    if last_change[a] ~= nil and v ~= last_change[a] then
+      log(string.format("%06X %02X -> %02X (fight %d, state %02X, life %d/%d)", a, last_change[a], v,
+        rb(0xFF8115), rb(cfg.state or 0), life(1), life(2)))
+    end
+    last_change[a] = v
   end
   for _, w in ipairs(cfg.watch or {}) do
     local v = (w.size or 1) == 2 and rw(w.addr) or rb(w.addr)

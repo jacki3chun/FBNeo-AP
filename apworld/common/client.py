@@ -5,6 +5,8 @@ Talks to the Lua bridge (lua/ap/bridge.lua) through files in the data folder (%A
   events.txt      appended by the bridge: rounds, fights, clears. Read here and turned into checks.
   inbox.txt       written here: notices for the game, "<id>|<text>" per line.
   inbox_done.txt  appended by the bridge: notices it has shown. Those are dropped from inbox.txt.
+  deaths.txt      written here: DeathLinks received, "<id>|<source>" per line.
+  deaths_done.txt appended by the bridge: deaths it has applied. Those are dropped from deaths.txt.
 The bridge knows nothing about Archipelago IDs: a game's client subclass turns items into unlock lines
 (session_lines) and events into location names (locations_for).
 """
@@ -115,6 +117,9 @@ class FBNeoContext(CommonContext):
         self.inbox: dict[str, tuple[str, float]] = {}
         self.inbox_written = ""
         self.goal_sent = False
+        self.deaths: dict[str, str] = {}
+        self.deaths_written = ""
+        self.death_from = 0  # events.txt offset at connect: only later losses send a DeathLink
 
     # ---- Game-specific hooks ----
 
@@ -159,7 +164,10 @@ class FBNeoContext(CommonContext):
             self.goal_sent = False
             self.items_synced = -1
             self.events_offset = 0  # replay the game's events: checks the server already has are ignored
+            events = self.path("events.txt")
+            self.death_from = events.stat().st_size if events.exists() else 0
             self.session_written = ""
+            asyncio.create_task(self.update_death_link(bool(self.slot_data.get("death_link"))))
             self.write_session()
             logger.info(f"Ready. Type /launch to start the game (data folder: {self.data_dir}).")
         elif cmd == "ReceivedItems":
@@ -241,6 +249,32 @@ class FBNeoContext(CommonContext):
 
     # ---- events.txt -> checks ----
 
+    def on_deathlink(self, data: dict) -> None:
+        super().on_deathlink(data)
+        source = data.get("source", "someone")
+        cause = data.get("cause") or ""
+        self.deaths[f"d{time.time_ns()}"] = clean(f"{source}" + (f" ({cause})" if cause else ""))
+        logger.info(f"DeathLink from {source}: you're down to 1 health next round.")
+        self._sync_deaths()
+
+    def _sync_deaths(self) -> None:
+        done_path = self.path("deaths_done.txt")
+        done = set(done_path.read_text(encoding="utf-8", errors="replace").split()) if done_path.exists() else set()
+        self.deaths = {k: v for k, v in self.deaths.items() if k not in done}
+        text = "".join(f"{k}|{v}\n" for k, v in self.deaths.items())
+
+        if text != self.deaths_written:
+            write_atomic(self.path("deaths.txt"), text)
+            self.deaths_written = text
+
+    async def _send_death(self, fields: dict[str, str]) -> None:
+        if "DeathLink" not in self.tags or fields.get("dl") == "1":
+            return  # off, or this loss came from someone else's death: don't bounce it back
+
+        name = self.player_names.get(self.slot, "Player")
+        await self.send_death(f"{name} lost arcade fight {fields.get('n', '?')}.")
+        self.queue_note("DeathLink sent")
+
     def _read_events(self) -> list[tuple[str, dict[str, str]]]:
         path = self.path("events.txt")
 
@@ -256,13 +290,17 @@ class FBNeoContext(CommonContext):
         self.events_offset += end
         events = []
 
-        for line in data[:end].decode("utf-8", "replace").splitlines():
-            parts = line.split()
+        start = self.events_offset - end
+
+        for raw in data[:end].splitlines(keepends=True):
+            line_start, start = start, start + len(raw)
+            parts = raw.decode("utf-8", "replace").split()
 
             if not parts:
                 continue
 
             fields = dict(p.split("=", 1) for p in parts[1:] if "=" in p)
+            fields["_new"] = "1" if line_start >= self.death_from else "0"
 
             if fields.get("seed") == self.room_seed:
                 events.append((parts[0], fields))
@@ -277,6 +315,9 @@ class FBNeoContext(CommonContext):
         found = set()
 
         for kind, fields in self._read_events():
+            if kind == "lost" and fields["_new"] == "1":
+                await self._send_death(fields)
+
             for name in self.locations_for(kind, fields):
                 location = self.ids.LOCATION_TABLE.get(name)
 
@@ -288,6 +329,7 @@ class FBNeoContext(CommonContext):
             await self.check_locations(found)
 
         self._sync_inbox()
+        self._sync_deaths()
         await self._check_goal()
 
     async def _check_goal(self) -> None:
