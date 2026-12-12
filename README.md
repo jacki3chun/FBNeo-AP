@@ -38,8 +38,8 @@ You need Windows, [Fightcade](https://www.fightcade.com/) and [Archipelago](http
    open, set your P1 controls under *Input → Map game inputs*.
 2. Download the game's `.apworld` from the [releases](../../releases) and double-click it to install it into
    Archipelago.
-3. Make your options file: Archipelago Launcher → **Generate Template Options**, edit the file for your game, and
-   send it to whoever hosts. The host needs the same apworlds installed to generate (custom worlds can't be
+3. Make your options file: start from the game's file in `examples/` (also in the release zip), or Archipelago
+   Launcher → **Generate Template Options**. Edit it and send it to whoever hosts. The host needs the same apworlds installed to generate (custom worlds can't be
    generated on the website, but the generated seed can be hosted there).
 4. Archipelago Launcher → **<your game> Client** → connect to the room.
 5. Click **Launch game** in the tracker on the right (or type `/launch`). The client finds Fightcade, installs the

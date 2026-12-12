@@ -1,0 +1,18 @@
+# Example options for Vampire Savior (FBNeo-AP). Values shown are the defaults.
+# Change "name", then give this file to whoever generates the multiworld.
+name: Player{number}
+game: Vampire Savior
+
+Vampire Savior:
+  character_mode: free_pick       # free_pick: one set of checks any character can earn
+                                  # per_character: every character has their own fights and clear (much longer)
+  lock_characters: true           # characters are items; locked ones can't be picked
+  starting_characters: 1          # 1-15
+  # included_characters: [...]    # default: every character
+  lock_buttons: true              # attack buttons are items
+  starting_button: random_heavy   # random_heavy, random, light_punch ... heavy_kick
+  early_buttons: 2                # buttons placed early, 0-5
+  lock_super: true                # Special Stock is an item
+  goal_characters: 1              # clear arcade with this many different characters
+  fight_requirement_scale: 85     # 0-100: share of buttons + super logic expects by the final fight (lower = harder)
+  death_link: false               # losing an arcade fight kills other DeathLink players, and theirs drop you to 1 health

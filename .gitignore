@@ -12,3 +12,4 @@ tools/playlog_out.txt
 fightcade_path.txt
 *.bin
 *.apsave
+release/
