@@ -1,0 +1,14 @@
+emulator/
+*.zip
+*.apworld
+ap_data/
+tools/ramscan/out/
+spike/spike_out.txt
+tools/verify_out.txt
+dist/
+__pycache__/
+tools/test_out/
+tools/playlog_out.txt
+fightcade_path.txt
+*.bin
+*.apsave
