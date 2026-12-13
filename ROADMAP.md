@@ -53,6 +53,17 @@ Controls; heal and meter boosts from gifts. Options as in 3SX-AP: trap_percentag
 send_traps_traplink, receive_traps, trap_link, gifting. TrapLink in and out capped at 6 a minute.
 - Later, per game: Stun, CPU Rage, Taunt (need game addresses).
 
+## Special move locks — spike done (SSF2T, 2026-12-13)
+Found in P1's player block (tools/ramscan/spike_specials.lua + specials.py, Ryu vs an idle P2 in versus):
+- `+0x003` action state: 0x00 standing, 0x02 moving, 0x0A normal attack, **0x0C special move**.
+- `+0x088` (mirror `+0x16A`) which special: Ryu 0 Hadoken, 2 Tatsumaki, 4 Shoryuken (move number x 2).
+- `+0x090..0x0A1` the motion-input trackers (advance as the motion is input).
+Block (tools/ramscan/spike_block_special.lua): when `+0x003` becomes 0x0C with a locked `+0x088`, write
+`+0x003 = 0`. Locked Hadoken x3: no fireball, no damage, Ryu back to standing with no visual glitch;
+unlocked Hadoken hit (-19) and Shoryuken still came out.
+- Next: the move ids of every character (scripted per character, versus vs an idle P2; charge moves need
+  charge inputs), then the same search in Alpha 2 and Vampire Savior.
+
 ## Next steps
 - First release: one zip with every game's apworld.
 - Played sessions for Alpha 2 and Vampire Savior.
