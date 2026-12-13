@@ -44,11 +44,50 @@ NOTE_LIFETIME_SECONDS = 20  # notices the game hasn't shown by then are dropped
 FIGHTCADE_CANDIDATES = [
     Path.home() / "Documents" / "Fightcade",
     Path.home() / "OneDrive" / "Documents" / "Fightcade",
+    Path.home() / "Desktop" / "Fightcade",
+    Path.home() / "Downloads" / "Fightcade",
     Path.home() / "Fightcade",
+    Path(os.environ.get("APPDATA", "")) / "Fightcade",
     Path(os.environ.get("LOCALAPPDATA", "")) / "Fightcade",
-    Path("C:/Fightcade"),
-    Path("D:/Fightcade"),
+    Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Fightcade",
+    Path(os.environ.get("PROGRAMFILES", "C:/Program Files")) / "Fightcade",
+    Path(os.environ.get("PROGRAMFILES(X86)", "C:/Program Files (x86)")) / "Fightcade",
 ]
+
+
+def fightcade_from_registry() -> list[Path]:
+    """Fightcade registers the fcade:// link handler as <Fightcade>\\emulator\\fcade.exe, wherever it's installed."""
+    if sys.platform != "win32":
+        return []
+
+    import re
+    import winreg
+
+    found = []
+
+    for root, key in ((winreg.HKEY_CURRENT_USER, r"Software\Classes\fcade\shell\open\command"),
+                      (winreg.HKEY_CLASSES_ROOT, r"fcade\shell\open\command"),
+                      (winreg.HKEY_LOCAL_MACHINE, r"Software\Classes\fcade\shell\open\command")):
+        try:
+            with winreg.OpenKey(root, key) as k:
+                command = str(winreg.QueryValue(k, None))
+        except OSError:
+            continue
+
+        match = re.match(r'\s*"?(.+?\.exe)', command, re.IGNORECASE)
+
+        if match:
+            exe = Path(match.group(1))
+            found += [exe.parent.parent, exe.parent]  # <Fightcade>\emulator\fcade.exe
+
+    return found
+
+
+def fightcade_on_drives() -> list[Path]:
+    import string
+
+    drives = [Path(f"{d}:/") for d in string.ascii_uppercase if Path(f"{d}:/").exists()]
+    return [d / sub for d in drives for sub in ("Fightcade", "Fightcade2", "Games/Fightcade", "Games/Fightcade2")]
 
 
 LUA_FOLDER = "fbneoap"  # inside Fightcade's emulator\\fbneo folder
@@ -650,11 +689,16 @@ class FBNeoContext(CommonContext):
         return ap_root() / "fightcade_path.txt"
 
     def set_fightcade_dir(self, folder: str) -> None:
-        path = Path(folder.strip('"'))
+        given = Path(folder.strip().strip('"'))
+        # Accept the Fightcade folder, its emulator or emulator\\fbneo folder, or fcadefbneo.exe itself
+        path = next((p for p in [given, *given.parents]
+                     if (p / "emulator" / "fbneo" / "fcadefbneo.exe").exists()), None)
 
-        if not (path / "emulator" / "fbneo" / "fcadefbneo.exe").exists():
-            logger.info(f"No emulator\\fbneo\\fcadefbneo.exe in {path}")
+        if path is None:
+            logger.info(f"No Fightcade in {given}: it needs emulator\\fbneo\\fcadefbneo.exe inside.")
             return
+
+        logger.info(f"Fightcade folder set: {path}")
 
         ap_root().mkdir(parents=True, exist_ok=True)
         self._fightcade_setting().write_text(str(path), encoding="utf-8")
@@ -663,9 +707,17 @@ class FBNeoContext(CommonContext):
         setting = self._fightcade_setting()
         candidates = [Path(setting.read_text(encoding="utf-8").strip())] if setting.exists() else []
 
-        for folder in candidates + FIGHTCADE_CANDIDATES:
-            if (folder / "emulator" / "fbneo" / "fcadefbneo.exe").exists():
-                return folder
+        try:
+            registered = fightcade_from_registry()
+        except Exception:  # never let detection break launching
+            registered = []
+
+        for folder in candidates + registered + FIGHTCADE_CANDIDATES + fightcade_on_drives():
+            try:
+                if (folder / "emulator" / "fbneo" / "fcadefbneo.exe").exists():
+                    return folder
+            except OSError:
+                continue
 
         return None
 
@@ -696,7 +748,9 @@ class FBNeoContext(CommonContext):
         folder = self.fightcade_dir()
 
         if folder is None:
-            logger.info("Fightcade not found. Set its folder with /fightcade PATH (the one that contains \"emulator\").")
+            logger.info("Fightcade not found. Open Fightcade once (so Windows knows where it is), or set its folder "
+                        "with /fightcade PATH: the folder that contains \"emulator\", for example "
+                        "/fightcade C:\\Games\\Fightcade")
             return False
 
         emu_dir = folder / "emulator" / "fbneo"
