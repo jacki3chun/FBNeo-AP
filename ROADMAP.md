@@ -53,6 +53,11 @@ Controls; heal and meter boosts from gifts. Options as in 3SX-AP: trap_percentag
 send_traps_traplink, receive_traps, trap_link, gifting. TrapLink in and out capped at 6 a minute.
 - Later, per game: Stun, CPU Rage, Taunt (need game addresses).
 
+## Rewards — done (v0.3)
+Filler items are rewards (apworld/common/traps.py `REWARDS`, option `reward_weights`): Health Boost, Meter Boost,
+CPU Hit, CPU Meter Drain; Training Session kept at weight 0. The bridge holds a boost until it helps.
+- More ideas: Guard Up (half damage 20 s), Power Up (CPU takes +50% 20 s), Time Extension, Second Wind.
+
 ## Special move locks — spike done (SSF2T, 2026-12-13)
 Found in P1's player block (tools/ramscan/spike_specials.lua + specials.py, Ryu vs an idle P2 in versus):
 - `+0x003` action state: 0x00 standing, 0x02 moving, 0x0A normal attack, **0x0C special move**.

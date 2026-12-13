@@ -26,6 +26,17 @@ Finding the addresses (tools/ramscan, see each game's `tools/ramscan/games/<rom>
    hooks (Vampire Savior: stocks + meter). Note anything that undoes a write (red health, a meter recount).
    The CPU's life and meter must be writable too (rewards): the meter hooks take the player base, and
    `has_meter` / `meter_maxed` hooks tell the bridge when a reward is useful if the meter isn't one value.
+10. **Wire the apworld to the shared pieces** (copy from an existing game, don't rewrite them):
+    - `ids.py`: `FILLER = NOTHING`, trap items at `TRAP_ID_OFFSET` and reward items at `REWARD_ID_OFFSET`
+      (from `common/traps.py`, in that order, never renumbered).
+    - `options.py`: `death_link` and every option in `TRAP_OPTIONS` (rewards, traps, gifting), in the
+      "Multiworld" group.
+    - `__init__.py`: rewards and `FILLER` are filler, traps are traps; the pool is padded with
+      `filler_or_trap(self)` and `get_filler_item_name` returns `pick_reward(self)`; slot data has
+      `death_link` and `**trap_slot_data(...)`.
+    - `client.py`: no game-specific goal or item handling: the shared client counts the goal from `clear`
+      events and turns traps and rewards into effects.
+    - The example YAML lists every option with a comment, `reward_weights` included.
 
 Bridge and AP tests (all required):
 
