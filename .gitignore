@@ -13,3 +13,4 @@ fightcade_path.txt
 *.bin
 *.apsave
 release/
+players/

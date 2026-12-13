@@ -109,3 +109,8 @@ covered by test_sfa2). Not run yet: DeathLink both ways with two clients.
 | TrapLink flood (goal + auto collect delivered ~15 traps) | capped: TrB got 6 (found by this test, cap added) |
 | Seeds: 3 games with traps/gifts/TrapLink on; the examples/ files | generate |
 | Not run | traps felt in a played session |
+
+### Notice stuck on screen (fix, 2026-12-13)
+| Test | Result |
+|---|---|
+| test_notices.lua, sfa2 (P1 idles, loses rounds; "Trap sent!" note per setback) | before: an expired notice stayed on screen for the rest of the fight (Fightcade's FBNeo keeps the last drawing while a script draws nothing). After `gui.clearuncommitted()` each frame: shown 4 s, then gone (screenshots at round start and mid-round) |

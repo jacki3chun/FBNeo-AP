@@ -216,7 +216,8 @@ function M.active() return session ~= nil end
 function M.in_match() return in_match() end
 -- For tests: effect timers and meter.
 function M.state()
-  return {jam = jam_until > frame and jam_button or nil, reverse = reverse_until > frame, pending = #pending_effects,
+  return {notice = notice_left > 0 and current_notice or nil, notice_left = notice_left, queued = #notices,
+    jam = jam_until > frame and jam_button or nil, reverse = reverse_until > frame, pending = #pending_effects,
     meter = (prof.addr.meter and read_meter()) or nil}
 end
 
@@ -364,6 +365,9 @@ end
 
 -- Call from gui.register.
 function M.draw()
+  -- Fightcade's FBNeo keeps the last drawing on screen while a script draws nothing, so a notice that has
+  -- run out would stay up for the whole fight: clear it every frame before drawing.
+  if gui.clearuncommitted then gui.clearuncommitted() end
   if notice_left <= 0 and #notices > 0 then
     current_notice = table.remove(notices, 1); notice_left = NOTICE_FRAMES
   end
