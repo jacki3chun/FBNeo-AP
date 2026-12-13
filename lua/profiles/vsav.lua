@@ -50,6 +50,8 @@ return {
     if rb(SELECT_TIMER) < SELECT_HOLD then wb(SELECT_TIMER, SELECT_HOLD) end
   end,
   -- Super lock: EX specials and ES moves need a stock, so keep stocks at 0 and the meter short of one.
+  drain_meter = function() wb(STOCKS, 0); ww(METER, 0) end,
+  fill_meter = function() if rb(STOCKS) < 5 then wb(STOCKS, rb(STOCKS) + 1) end end, -- one more Special Stock
   cap_meter = function()
     if rb(STOCKS) > 0 then wb(STOCKS, 0) end
     if rw(METER) > 0x8F then ww(METER, 0x8F) end

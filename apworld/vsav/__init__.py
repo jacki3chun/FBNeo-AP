@@ -8,6 +8,7 @@ from worlds.LauncherComponents import Component, Type, components, launch_subpro
 
 from . import ids
 from .common import PROTOCOL_VERSION
+from .common.traps import filler_or_trap, trap_slot_data
 from .options import VSAVOptions, option_groups
 
 GAME = ids.GAME
@@ -169,6 +170,8 @@ class VSAVWorld(World):
     def create_item(self, name: str) -> VSAVItem:
         if name == ids.FILLER:
             classification = ItemClassification.filler
+        elif name in ids.TRAPS:
+            classification = ItemClassification.trap
         else:
             classification = ItemClassification.progression
 
@@ -243,7 +246,8 @@ class VSAVWorld(World):
             self.multiworld.push_precollected(self.create_item(name))
 
         self.multiworld.itempool += [self.create_item(name) for name in pool]
-        self.multiworld.itempool += [self.create_item(ids.FILLER) for _ in range(location_count - len(pool))]
+        self.multiworld.itempool += [self.create_item(filler_or_trap(self, ids.FILLER))
+                                    for _ in range(location_count - len(pool))]
 
     def set_rules(self) -> None:
         clear_rules = [self._fight_rule(ids.ARCADE_FIGHTS, cid if self.per_character else None, character=cid)
@@ -264,4 +268,5 @@ class VSAVWorld(World):
             "characters": self.characters,
             "goal_characters": self.goal_characters,
             "death_link": int(bool(self.options.death_link)),
+            **trap_slot_data(self.options),
         }

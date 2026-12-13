@@ -17,6 +17,13 @@
 --   deaths.txt      written by the client: DeathLinks received, "<id>|<source>" per line. Each drops
 --                   P1 to 1 health in the next live round.
 --   deaths_done.txt appended here: ids of deaths taken.
+--   effects.txt     written by the client: traps and gift boosts, "<id>|<kind>|<source>" per line.
+--                   hit (-10% life), drain (meter emptied), jam (a button dead 20 s),
+--                   reverse (left/right swapped 15 s), heal (+30% life), charge (meter filled).
+--                   Applied one at a time in a live round.
+--   effects_done.txt appended here: ids of effects applied.
+-- More events: setback (round lost; Vampire Savior: fight lost), success (perfect round; VSAV: fight
+-- won), both with why=<text>. The client sends traps on them (send_traps).
 local M = {}
 
 local PROTOCOL = 1
@@ -32,6 +39,11 @@ local frame = 0
 local prev = {}
 local notices, shown = {}, {}
 local deaths_taken, pending_deaths, death_this_fight = {}, 0, false
+local effects_taken, pending_effects, effect_wait = {}, {}, 0
+local jam_button, jam_until, reverse_until = nil, 0, 0
+local JAM_FRAMES, REVERSE_FRAMES, EFFECT_GAP = 20 * 60, 15 * 60, 90
+local EFFECT_NAMES = {hit = "Hit Trap", drain = "Meter Drain", jam = "Button Jam", reverse = "Reversed Controls",
+  heal = "Heal", charge = "Meter Boost"}
 local current_notice, notice_left = nil, 0
 local status = ""
 local fighting, select_locked = false, false -- computed in after(), used by draw()
@@ -120,6 +132,18 @@ local function poll_deaths()
   end
 end
 
+local function poll_effects()
+  local text = read_file(datadir .. "effects.txt")
+  if not text then return end
+  for line in text:gmatch("[^\r\n]+") do
+    local id, kind, source = line:match("^([^|]+)|([^|]+)|(.*)$")
+    if id and not effects_taken[id] then
+      effects_taken[id] = true
+      pending_effects[#pending_effects + 1] = {id = id, kind = kind, source = source}
+    end
+  end
+end
+
 local function event(kind, fields)
   local parts = {kind}
   for _, kv in ipairs(fields) do parts[#parts + 1] = kv[1] .. "=" .. tostring(kv[2]) end
@@ -164,6 +188,14 @@ end
 local function write_meter(v)
   if prof.meter_word then ww(p1(A.meter), v) else wb(p1(A.meter), v) end
 end
+local function drain_meter()
+  if prof.drain_meter then return prof.drain_meter() end
+  write_meter(0)
+end
+local function fill_meter()
+  if prof.fill_meter then return prof.fill_meter() end
+  if read_meter() < prof.meter_full then write_meter(prof.meter_full) end
+end
 
 -- ---------- public ----------
 
@@ -175,11 +207,18 @@ function M.init(profile, dir)
   if done then for id in done:gmatch("[^\r\n]+") do shown[id] = true end end
   local dead = read_file(datadir .. "deaths_done.txt")
   if dead then for id in dead:gmatch("[^\r\n]+") do deaths_taken[id] = true end end
+  local applied = read_file(datadir .. "effects_done.txt")
+  if applied then for id in applied:gmatch("[^\r\n]+") do effects_taken[id] = true end end
   poll_session()
 end
 
 function M.active() return session ~= nil end
 function M.in_match() return in_match() end
+-- For tests: effect timers and meter.
+function M.state()
+  return {jam = jam_until > frame and jam_button or nil, reverse = reverse_until > frame, pending = #pending_effects,
+    meter = (prof.addr.meter and read_meter()) or nil}
+end
 
 -- Call once per frame before emulation, with any extra inputs to apply (may be nil).
 function M.before(extra)
@@ -191,6 +230,14 @@ function M.before(extra)
       if in_match() then
         for _, b in ipairs(prof.buttons) do
           if not unlocked_buttons[b.id] then t[b.input:format(1)] = false end
+        end
+        if jam_button and frame < jam_until then t[jam_button] = false end
+        if frame < reverse_until then
+          -- swap the player's left and right (held keys come from joypad.get, test inputs from extra)
+          local pad = joypad.get() or {}
+          local left = (extra and extra["P1 Left"]) or pad["P1 Left"]
+          local right = (extra and extra["P1 Right"]) or pad["P1 Right"]
+          t["P1 Left"], t["P1 Right"] = right and true or false, left and true or false
         end
       elseif on_select() and not unlocked_chars[cursor_char()] then
         for _, b in ipairs(prof.buttons) do t[b.input:format(1)] = false end
@@ -204,7 +251,7 @@ end
 -- Call once per frame after emulation.
 function M.after()
   frame = frame + 1
-  if frame % POLL_FRAMES == 1 then poll_session(); if session then poll_inbox(); poll_deaths() end end
+  if frame % POLL_FRAMES == 1 then poll_session(); if session then poll_inbox(); poll_deaths(); poll_effects() end end
   fighting = in_match()
   select_locked = session ~= nil and human() and on_select() and not unlocked_chars[cursor_char()]
     and cursor_char() or false
@@ -232,6 +279,41 @@ function M.after()
     end
   end
 
+  -- Traps and gift boosts: one at a time, in a live round with P1 alive
+  if effect_wait > 0 then effect_wait = effect_wait - 1 end
+  if #pending_effects > 0 and effect_wait == 0 and is_human and in_match() then
+    local life = rw(p1(A.life))
+    if life > 1 and life < 0x8000 then
+      local e = table.remove(pending_effects, 1)
+      local full = prof.full_life
+      local text = EFFECT_NAMES[e.kind] or e.kind
+      if e.kind == "hit" then
+        ww(p1(A.life), math.max(1, life - math.floor(full / 10)))
+      elseif e.kind == "heal" then
+        local new = math.min(full, life + math.floor(full * 3 / 10))
+        ww(p1(A.life), new)
+        if prof.life_backup and rw(p1(A.life) + prof.life_backup) < new then ww(p1(A.life) + prof.life_backup, new) end
+      elseif e.kind == "drain" then
+        drain_meter()
+      elseif e.kind == "charge" then
+        fill_meter()
+      elseif e.kind == "jam" then
+        local open = {}
+        for _, b in ipairs(prof.buttons) do if unlocked_buttons[b.id] then open[#open + 1] = b end end
+        if #open > 0 then
+          local b = open[math.random(#open)]
+          jam_button, jam_until = b.input:format(1), frame + JAM_FRAMES
+          text = text .. " (" .. b.id .. ")"
+        end
+      elseif e.kind == "reverse" then
+        reverse_until = frame + REVERSE_FRAMES
+      end
+      notices[#notices + 1] = text .. ": " .. e.source
+      append_line(datadir .. "effects_done.txt", e.id)
+      effect_wait = EFFECT_GAP
+    end
+  end
+
   local cur = {
     fight = rb(A.fight_index) + 1,
     char = rb(p1(A.character)), opp = rb(p2(A.character)),
@@ -248,6 +330,7 @@ function M.after()
       -- next one (a loss keeps the same index for the continue); the last one when the ending starts.
       if cur.fight == prev.fight + 1 then
         event("fight", {{"n", prev.fight}, {"char", prev.char}, {"opp", prev.opp}})
+        event("success", {{"why", "fight_won"}})
       end
       if cur.ending and not prev.ending then
         event("fight", {{"n", cur.fight}, {"char", cur.char}, {"opp", cur.opp}})
@@ -256,6 +339,7 @@ function M.after()
       local perfect = rw(p1(A.life)) == prof.full_life and 1 or 0
       event("round", {{"fight", cur.fight}, {"round", cur.round}, {"char", cur.char}, {"opp", cur.opp},
         {"perfect", perfect}})
+      if perfect == 1 then event("success", {{"why", "perfect"}}) end
       if cur.w1 == prof.rounds_to_win then
         event("fight", {{"n", cur.fight}, {"char", cur.char}, {"opp", cur.opp}})
         if not prof.clear_state and cur.fight >= prof.arcade_fights then event("clear", {{"char", cur.char}}) end
@@ -267,6 +351,8 @@ function M.after()
     -- "playing" flag dropped outside the ending
     local lost = (cur.w2 and cur.w2 > prev.w2 and cur.w2 == prof.rounds_to_win)
       or (cur.playing and prev.playing and prev.playing ~= 0 and cur.playing == 0 and not cur.ending and in_match())
+    if cur.w2 and cur.w2 > prev.w2 then event("setback", {{"why", "round_lost"}}) end
+    if lost and prof.fight_by_index then event("setback", {{"why", "fight_lost"}}) end
     if lost then
       event("lost", {{"n", cur.fight}, {"char", cur.char}, {"opp", cur.opp}, {"dl", death_this_fight and 1 or 0}})
       death_this_fight = false

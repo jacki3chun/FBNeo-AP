@@ -6,6 +6,8 @@ IDs are fixed: never renumber a released item or location.
 GAME = "Street Fighter Alpha 2"
 ROM = "sfa2"
 
+from .common.traps import TRAP_ID_OFFSET, TRAPS
+
 ID_BASE = 4_720_000
 
 ARCADE_FIGHTS = 8
@@ -92,6 +94,8 @@ ITEM_TABLE[SUPER_ITEM] = ID_BASE + 40
 for cid in CHARACTERS:
     ITEM_TABLE[super_item(cid)] = ID_BASE + 50 + cid  # cid < 0x20
 ITEM_TABLE[FILLER] = ID_BASE + 99
+for i, name in enumerate(TRAPS):
+    ITEM_TABLE[name] = ID_BASE + TRAP_ID_OFFSET + i
 
 LOCATION_TABLE: dict[str, int] = {}
 for n in range(1, ARCADE_FIGHTS + 1):

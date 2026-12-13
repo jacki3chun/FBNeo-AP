@@ -6,6 +6,8 @@ IDs are fixed: never renumber a released item or location.
 GAME = "Super Street Fighter II Turbo"
 ROM = "ssf2t"
 
+from .common.traps import TRAP_ID_OFFSET, TRAPS
+
 ID_BASE = 4_710_000
 
 ARCADE_FIGHTS = 12
@@ -91,6 +93,8 @@ ITEM_TABLE[SUPER_ITEM] = ID_BASE + 40
 for cid in CHARACTERS:
     ITEM_TABLE[super_item(cid)] = ID_BASE + 50 + cid
 ITEM_TABLE[FILLER] = ID_BASE + 99
+for i, name in enumerate(TRAPS):
+    ITEM_TABLE[name] = ID_BASE + TRAP_ID_OFFSET + i
 
 LOCATION_TABLE: dict[str, int] = {}
 for n in range(1, ARCADE_FIGHTS + 1):

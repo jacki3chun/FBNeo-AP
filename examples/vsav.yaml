@@ -16,3 +16,14 @@ Vampire Savior:
   goal_characters: 1              # clear arcade with this many different characters
   fight_requirement_scale: 85     # 0-100: share of buttons + super logic expects by the final fight (lower = harder)
   death_link: false               # losing an arcade fight kills other DeathLink players, and theirs drop you to 1 health
+  trap_percentage: 0              # 0-100: share of your filler replaced by traps that hit you
+  trap_weights:                   # how often each trap appears (0 removes it)
+    Hit Trap: 40
+    Meter Drain: 25
+    Button Jam: 20
+    Reversed Controls: 15
+  send_traps: on_setback          # on_setback (lost fight), on_success (won fight), off
+  send_traps_traplink: true       # also send those traps over TrapLink
+  receive_traps: false            # traps from other players hit you (otherwise trap gifts are sent back)
+  trap_link: true                 # share trap items you receive with other TrapLink players
+  gifting: true                   # send healing gifts for perfects and clears; use healing/energy gifts you get

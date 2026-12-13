@@ -30,6 +30,17 @@ The goal is to clear arcade with a set number of different characters.
 death you receive drops your fighter to 1 health in the next round. A loss caused by a received death isn't
 sent back.
 
+**Traps and gifts** (like 3SX-AP):
+
+- Traps: **Hit Trap** (-10% life), **Meter Drain**, **Button Jam** (one button dead for 20 s) and **Reversed
+  Controls** (left and right swapped for 15 s). They hit in your next live round. `trap_percentage` puts some in
+  your own item pool (0 by default).
+- `send_traps`: losing a round (Vampire Savior: a fight) sends a trap to other players, as a gift and over
+  TrapLink. At most 6 a minute.
+- `receive_traps` (off by default): traps from other players hit you. Otherwise trap gifts are sent back.
+- `gifting`: perfect rounds and clears send a healing gift; healing and energy gifts you receive restore life or
+  fill meter.
+
 ## Playing
 
 You need Windows, [Fightcade](https://www.fightcade.com/) and [Archipelago](https://github.com/ArchipelagoMW/Archipelago/releases) 0.6.4 or newer.

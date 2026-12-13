@@ -2,6 +2,8 @@ from dataclasses import dataclass
 
 from Options import Choice, DeathLink, DefaultOnToggle, OptionGroup, OptionSet, PerGameCommonOptions, Range, Toggle
 
+from .common.traps import (TRAP_OPTIONS, Gifting, ReceiveTraps, SendTraps, SendTrapsTrapLink, TrapLink,
+                           TrapPercentage, TrapWeights)
 from .ids import CHARACTERS
 
 
@@ -113,11 +115,18 @@ class VSAVOptions(PerGameCommonOptions):
     goal_characters: GoalCharacters
     fight_requirement_scale: FightRequirementScale
     death_link: DeathLink
+    trap_percentage: TrapPercentage
+    trap_weights: TrapWeights
+    send_traps: SendTraps
+    send_traps_traplink: SendTrapsTrapLink
+    receive_traps: ReceiveTraps
+    trap_link: TrapLink
+    gifting: Gifting
 
 
 option_groups = [
     OptionGroup("Characters", [CharacterMode, LockCharacters, IncludedCharacters, StartingCharacters]),
     OptionGroup("Locks", [LockButtons, StartingButton, EarlyButtons, LockSuper]),
     OptionGroup("Checks and goal", [GoalCharacters, FightRequirementScale]),
-    OptionGroup("Multiworld", [DeathLink]),
+    OptionGroup("Multiworld", [DeathLink, *TRAP_OPTIONS]),
 ]

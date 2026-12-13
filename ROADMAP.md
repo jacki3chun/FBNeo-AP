@@ -47,6 +47,12 @@ Option `death_link` in every game. Sends on a lost arcade fight (round wins, or 
 flag); a received death sets P1 (and red) health to 1 in the next live round. Scripted test passes in all
 three games; two-client test not run yet.
 
+## Traps, gifts and TrapLink — done (v0.2)
+Shared by every game (apworld/common/traps.py, bridge effects.txt): Hit Trap, Meter Drain, Button Jam, Reversed
+Controls; heal and meter boosts from gifts. Options as in 3SX-AP: trap_percentage, trap_weights, send_traps,
+send_traps_traplink, receive_traps, trap_link, gifting. TrapLink in and out capped at 6 a minute.
+- Later, per game: Stun, CPU Rage, Taunt (need game addresses).
+
 ## Next steps
 - First release: one zip with every game's apworld.
 - Played sessions for Alpha 2 and Vampire Savior.

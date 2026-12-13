@@ -21,6 +21,9 @@ Finding the addresses (tools/ramscan, see each game's `tools/ramscan/games/<rom>
 8. **Fight lost** (DeathLink sends on it): what marks a lost fight. With rounds, P2's round wins reaching
    the needed count; without, find a flag (`scan.lua` with `winners` including a 2 and `log_changes`).
    Also note any recoverable ("red") health next to life: a received death sets both (`life_backup`).
+9. **Traps and boosts** (`tools/test_effects.lua` checks them): health and meter must be writable mid-fight.
+   If the game has more than one meter value (stocks, levels), give the profile `drain_meter` and `fill_meter`
+   hooks (Vampire Savior: stocks + meter). Note anything that undoes a write (red health, a meter recount).
 
 Bridge and AP tests (all required):
 
@@ -31,11 +34,19 @@ Bridge and AP tests (all required):
 | Seed generation | `ArchipelagoGenerate.exe` (free_pick + per_character YAMLs) | the world generates |
 | End to end | `tools/test_e2e_<rom>.lua` + server + client | events become checks; items reach the game live |
 | **DeathLink** | `tools/test_deathlink.lua` | a received death drops P1 to 1 health; the lost fight it causes is marked `dl=1` (not sent back) |
+| **Traps and boosts** | `tools/test_effects.lua` | hit (-10% life), heal, meter charge, meter drain, button jam, reversed controls (Right held reads as Left every frame, wears off after 15 s) |
+| Traps, gifts and TrapLink, both ways | two clients with `send_traps`, `receive_traps`, `trap_link` and `gifting` on | a lost round sends a trap that hits the other slot; a perfect sends a heal gift; a trap item in the pool hits once (not again on reconnect) |
 | DeathLink, both ways | two clients with `death_link: true` on one server | losing a fight kills the other slot, and the other way round |
 | Tracker | open the client on a seed (free_pick and per_character) | buttons, super, characters, fights light up |
 | Played session | the user plays | it feels right; nothing the scripts missed |
 
-After any bridge change, rerun the bridge test, the hold test and the DeathLink test of **every** supported game.
+**When to run what**, so the suite doesn't grow with every game:
+
+- **A new game** runs the whole checklist above, once.
+- **A new feature** runs its own test in every game it touches (a new effect: `test_effects.lua` in each game).
+  Older tests are not rerun.
+- **A fix** reruns only the test that covers what it changed.
+- Before a release, nothing extra: the results below are the record.
 
 ## Results
 
@@ -87,3 +98,14 @@ After the DeathLink bridge changes: ssf2t test_bridge 14/14, test_sfa2 8/8; seed
 `death_link: true` generates (slot data has it). Hold test: ssf2t PASS, vsav PASS (a first vsav run failed
 only because the cursor was moved by hand), sfa2 cut off by the run's time limit (its select hold is also
 covered by test_sfa2). Not run yet: DeathLink both ways with two clients.
+
+### Traps, gifts and TrapLink (2026-12-12, v0.2)
+| Test | Result |
+|---|---|
+| test_effects.lua, ssf2t / sfa2 / vsav | ALL PASS in each: hit, heal, charge, drain, jam, reverse (Right held read as Left 60/60 frames, wears off) |
+| joypad.get probe | a forced input is not read back at the next frame's start, so swapping held keys can't feed back |
+| Two clients, no game (TrA ssf2t, TrB vsav) | lost round -> trap gift + TrapLink trap queued for TrB; perfect -> heal gift; clear -> heal+energy gift |
+| Trap items from the pool | queued once per item; after a reconnect, applied ones are not queued again |
+| TrapLink flood (goal + auto collect delivered ~15 traps) | capped: TrB got 6 (found by this test, cap added) |
+| Seeds: 3 games with traps/gifts/TrapLink on; the examples/ files | generate |
+| Not run | traps felt in a played session |
