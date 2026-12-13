@@ -37,6 +37,7 @@ Bridge and AP tests (all required):
 | **Traps and boosts** | `tools/test_effects.lua` | hit (-10% life), heal, meter charge, meter drain, button jam, reversed controls (Right held reads as Left every frame, wears off after 15 s) |
 | Traps, gifts and TrapLink, both ways | two clients with `send_traps`, `receive_traps`, `trap_link` and `gifting` on | a lost round sends a trap that hits the other slot; a perfect sends a heal gift; a trap item in the pool hits once (not again on reconnect) |
 | DeathLink, both ways | two clients with `death_link: true` on one server | losing a fight kills the other slot, and the other way round |
+| **Goal only from real clears** | two clients, `collect_mode: auto`; player A finishes while some of B's "Clear with ..." checks hold A's items | B's goal does NOT complete when A's collect checks those locations; it completes only when B's game reports a clear. The goal must be counted from the game's events, never from checked locations (collect, release and `!send` check locations too) |
 | Tracker | open the client on a seed (free_pick and per_character) | buttons, super, characters, fights light up |
 | Played session | the user plays | it feels right; nothing the scripts missed |
 
@@ -114,3 +115,12 @@ covered by test_sfa2). Not run yet: DeathLink both ways with two clients.
 | Test | Result |
 |---|---|
 | test_notices.lua, sfa2 (P1 idles, loses rounds; "Trap sent!" note per setback) | before: an expired notice stayed on screen for the rest of the fight (Fightcade's FBNeo keeps the last drawing while a script draws nothing). After `gui.clearuncommitted()` each frame: shown 4 s, then gone (screenshots at round start and mid-round) |
+
+### Goal completed by another player's collect (fix, 2026-12-13)
+Seen in a real session: Lantors3S (3rd Strike) finished, auto-collect checked TheRelay's (Alpha 2) "Clear with ..."
+locations, and TheRelay's client counted those as clears and sent its goal. The client now counts clears from the
+game's own `clear` events (apworld/common/client.py `goal_counts`, shared by every game); the tracker's clears too.
+
+| Test | Result |
+|---|---|
+| Two clients (TrA ssf2t, TrB vsav), collect/release auto; 5 of TrB's clear checks hold TrA's items | TrA finished, collected (all 5 checked) and released: TrB did NOT complete. TrB's game then reported a clear: TrB completed |

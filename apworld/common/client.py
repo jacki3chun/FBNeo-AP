@@ -143,7 +143,7 @@ class FBNeoCommandProcessor(ClientCommandProcessor):
 
 class FBNeoContext(CommonContext):
     """Base client. Subclasses set `ids` (the game's ids module: GAME, ROM, LOCATION_TABLE, FILLER) and
-    implement session_lines, locations_for, goal_counts and unlock_summary."""
+    implement session_lines, locations_for and unlock_summary (goal_counts is shared: real clears only)."""
 
     ids: ModuleType
     items_handling = 0b111  # items from other worlds, own world and starting inventory
@@ -162,6 +162,7 @@ class FBNeoContext(CommonContext):
         self.inbox: dict[str, tuple[str, float]] = {}
         self.inbox_written = ""
         self.goal_sent = False
+        self.cleared_chars: set[int] = set()  # from the game's "clear" events for this seed (see goal_counts)
         self.deaths: dict[str, str] = {}
         self.deaths_written = ""
         self.death_from = 0  # events.txt offset at connect: only later losses send a DeathLink
@@ -183,8 +184,11 @@ class FBNeoContext(CommonContext):
         raise NotImplementedError
 
     def goal_counts(self) -> tuple[int, int]:
-        """(done, needed) for the goal."""
-        raise NotImplementedError
+        """(done, needed): distinct characters the game has reported an arcade clear with, of those in the slot.
+        Counted from the game's own "clear" events, never from checked locations: collect, release and !send
+        check locations without the player clearing anything (a goal completed by someone else's collect)."""
+        chars = {int(c) for c in self.slot_data.get("characters", list(self.ids.CHARACTERS))}
+        return len(self.cleared_chars & chars), int(self.slot_data.get("goal_characters", 1))
 
     def unlock_summary(self) -> list[str]:
         raise NotImplementedError
@@ -213,6 +217,7 @@ class FBNeoContext(CommonContext):
         elif cmd == "Connected":
             self.slot_data = args.get("slot_data", {})
             self.goal_sent = False
+            self.cleared_chars = set()  # rebuilt from events.txt, which is replayed from the start
             self.items_synced = -1
             self.events_offset = 0  # replay the game's events: checks the server already has are ignored
             events = self.path("events.txt")
@@ -641,7 +646,12 @@ class FBNeoContext(CommonContext):
         self.write_session()
         found = set()
 
+        cleared_before = len(self.cleared_chars)
+
         for kind, fields in self._read_events():
+            if kind == "clear" and fields.get("char", "").isdigit():
+                self.cleared_chars.add(int(fields["char"]))
+
             if fields["_new"] == "1":
                 await self._on_new_event(kind, fields)
 
@@ -658,6 +668,10 @@ class FBNeoContext(CommonContext):
         self._sync_inbox()
         self._sync_deaths()
         self._sync_effects()
+
+        if len(self.cleared_chars) != cleared_before:
+            self._refresh_tracker()
+
         await self._check_goal()
 
     async def _on_new_event(self, kind: str, fields: dict[str, str]) -> None:

@@ -55,12 +55,6 @@ class SSF2TContext(FBNeoContext):
 
         return []
 
-    def goal_counts(self) -> tuple[int, int]:
-        chars = self.slot_data.get("characters", list(ids.CHARACTERS))
-        names = [ids.char_clear_location(c) if self.per_character else ids.clear_location(c) for c in chars]
-        cleared = sum(1 for n in names if ids.LOCATION_TABLE[n] in self.checked_locations)
-        return cleared, int(self.slot_data.get("goal_characters", 1))
-
     def goal_text(self) -> str:
         if not self.slot_data:
             return "Not connected."

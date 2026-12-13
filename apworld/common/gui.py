@@ -195,8 +195,10 @@ def make_gui(base_class: type) -> type:
             self.super_tile.text = super_name
             self.super_tile.set_state(not data.get("lock_super", 1) or owned(super_name))
 
+            cleared_chars = getattr(ctx, "cleared_chars", set())  # real clears reported by the game
+
             for c, tile in self.character_tiles.items():
-                cleared = done(ids.char_clear_location(c) if self.per_character else ids.clear_location(c))
+                cleared = c in cleared_chars
                 unlocked = not data.get("lock_characters", 1) or owned(ids.character_item(c))
                 # outline: the character shown (per_character), or cleared (free_pick)
                 tile.set_state(unlocked, outline=(c == cid) if self.per_character else cleared)
@@ -209,7 +211,7 @@ def make_gui(base_class: type) -> type:
                 self.arcade_title.text = f"Arcade ({ids.CHARACTERS[cid]})"
                 self.clear_tile.set_state(done(ids.char_clear_location(cid)), color=DONE)
             else:
-                clears = sum(done(ids.clear_location(c)) for c in self.characters)
+                clears = len(cleared_chars & set(self.characters))
                 self.arcade_title.text = "Arcade"
                 self.clear_tile.text = f"Clears {clears}"
                 self.clear_tile.set_state(clears > 0, color=DONE)
