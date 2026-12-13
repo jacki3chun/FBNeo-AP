@@ -16,6 +16,12 @@ Vampire Savior:
   goal_characters: 1              # clear arcade with this many different characters
   fight_requirement_scale: 85     # 0-100: share of buttons + super logic expects by the final fight (lower = harder)
   death_link: false               # losing an arcade fight kills other DeathLink players, and theirs drop you to 1 health
+  reward_weights:                 # filler items are rewards for your next fights (0 removes one)
+    Health Boost: 30              #   +30% life, once you've lost that much
+    Meter Boost: 25               #   super meter filled (Vampire Savior: one more Special Stock)
+    CPU Hit: 25                   #   the CPU loses 15% life
+    CPU Meter Drain: 20           #   the CPU's meter emptied, once it has some
+    Training Session: 0           #   does nothing
   trap_percentage: 0              # 0-100: share of your filler replaced by traps that hit you
   trap_weights:                   # how often each trap appears (0 removes it)
     Hit Trap: 40

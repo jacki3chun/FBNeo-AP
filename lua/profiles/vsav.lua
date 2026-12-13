@@ -14,7 +14,7 @@ local SELECT_TIMER = P1 + 0x26 -- byte [ok] 30 -> 0 once a second on select, the
                                --   Normal/Turbo choice; at 0 the hovered character is picked.
                                --   Held at 30 it kept the select screen open for 45 s
 local SELECT_HOLD = 4
-local METER, STOCKS = P1 + 0x10A, P1 + 0x109 -- word meter (0x90 = one stock), byte stocks [cand]
+local METER, STOCKS = 0x10A, 0x109 -- from a player base: word meter (0x90 = one stock), byte stocks [ok]
 
 local function real_game() return rb(MODE) == 0x02 end
 
@@ -50,11 +50,14 @@ return {
     if rb(SELECT_TIMER) < SELECT_HOLD then wb(SELECT_TIMER, SELECT_HOLD) end
   end,
   -- Super lock: EX specials and ES moves need a stock, so keep stocks at 0 and the meter short of one.
-  drain_meter = function() wb(STOCKS, 0); ww(METER, 0) end,
-  fill_meter = function() if rb(STOCKS) < 5 then wb(STOCKS, rb(STOCKS) + 1) end end, -- one more Special Stock
+  -- Meter hooks take the player base (P1 you, P2 the CPU)
+  drain_meter = function(p) wb(p + STOCKS, 0); ww(p + METER, 0) end,
+  fill_meter = function(p) if rb(p + STOCKS) < 5 then wb(p + STOCKS, rb(p + STOCKS) + 1) end end, -- one more stock
+  has_meter = function(p) return rb(p + STOCKS) > 0 or rw(p + METER) > 0 end,
+  meter_maxed = function(p) return rb(p + STOCKS) >= 5 end,
   cap_meter = function()
-    if rb(STOCKS) > 0 then wb(STOCKS, 0) end
-    if rw(METER) > 0x8F then ww(METER, 0x8F) end
+    if rb(P1 + STOCKS) > 0 then wb(P1 + STOCKS, 0) end
+    if rw(P1 + METER) > 0x8F then ww(P1 + METER, 0x8F) end
   end,
 
   addr = {

@@ -6,7 +6,7 @@ IDs are fixed: never renumber a released item or location.
 GAME = "Vampire Savior"
 ROM = "vsav"
 
-from .common.traps import TRAP_ID_OFFSET, TRAPS
+from .common.traps import NOTHING, REWARD_ID_OFFSET, REWARDS, TRAP_ID_OFFSET, TRAPS
 
 ID_BASE = 4_730_000
 
@@ -31,7 +31,7 @@ PUNCHES = BUTTONS[:3]
 KICKS = BUTTONS[3:]
 
 SUPER_ITEM = "Special Stock"  # EX specials and ES moves
-FILLER = "Training Session"
+FILLER = NOTHING
 
 
 
@@ -82,6 +82,8 @@ for cid in CHARACTERS:
 ITEM_TABLE[FILLER] = ID_BASE + 99
 for i, name in enumerate(TRAPS):
     ITEM_TABLE[name] = ID_BASE + TRAP_ID_OFFSET + i
+for i, name in enumerate(REWARDS):
+    ITEM_TABLE[name] = ID_BASE + REWARD_ID_OFFSET + i
 
 LOCATION_TABLE: dict[str, int] = {}
 for n in range(1, ARCADE_FIGHTS + 1):

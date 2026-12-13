@@ -70,6 +70,9 @@ local function script()
   check(string.format("hit: life %d -> %d (expect at most %d)", before, life(), before - math.floor(prof.full_life / 10)),
     ok and life() <= before - math.floor(prof.full_life / 10))
 
+  -- heal waits until P1 has lost 30%, so hurt P1 first
+  memory.writeword(B[1] + A.life, math.floor(prof.full_life / 2))
+  if prof.life_backup then memory.writeword(B[1] + A.life + prof.life_backup, math.floor(prof.full_life / 2)) end
   before = life()
   ok = apply("heal")
   check(string.format("heal: life %d -> %d", before, life()), ok and life() > before)

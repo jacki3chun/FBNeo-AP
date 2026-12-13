@@ -14,6 +14,15 @@ TRAPS = {
     "Reversed Controls": "reverse",
 }
 TRAP_ID_OFFSET = 100
+# Filler rewards: item name -> the key the bridge knows. Item IDs: ID_BASE + REWARD_ID_OFFSET + index, in this order.
+REWARDS = {
+    "Health Boost": "heal",
+    "Meter Boost": "charge",
+    "CPU Hit": "cpu_hit",
+    "CPU Meter Drain": "cpu_drain",
+}
+REWARD_ID_OFFSET = 120
+NOTHING = "Training Session"  # the old filler: does nothing
 TRAP_TEXT = {
     "hit": "lose 10% of your life",
     "drain": "your meter is emptied",
@@ -81,6 +90,24 @@ class TrapWeights(OptionDict):
                 raise OptionError(f"Trap weight for {name} must be a whole number of 0 or more")
 
 
+class RewardWeights(OptionDict):
+    """Your filler items are rewards that help in your next fights. How often each appears, relative to the others;
+    0 removes one. Health Boost: +30% life once you've lost that much. Meter Boost: super meter filled (Vampire
+    Savior: one more Special Stock). CPU Hit: the CPU loses 15% life. CPU Meter Drain: the CPU's meter is emptied
+    once it has some. Training Session does nothing."""
+
+    display_name = "Reward Weights"
+    valid_keys = [*REWARDS, NOTHING]
+    default = {"Health Boost": 30, "Meter Boost": 25, "CPU Hit": 25, "CPU Meter Drain": 20, NOTHING: 0}
+
+    def verify_keys(self) -> None:
+        super().verify_keys()
+
+        for name, weight in self.value.items():
+            if not isinstance(weight, int) or weight < 0:
+                raise OptionError(f"Reward weight for {name} must be a whole number of 0 or more")
+
+
 class SendTraps(Choice):
     """Sabotage the other players: a trap goes to every player with TrapLink on (see Send Traps over TrapLink) and,
     as a gift, to a random player whose game accepts trap gifts.
@@ -122,7 +149,7 @@ class Gifting(DefaultOnToggle):
     display_name = "Gifting"
 
 
-TRAP_OPTIONS = [TrapPercentage, TrapWeights, SendTraps, SendTrapsTrapLink, ReceiveTraps, TrapLink, Gifting]
+TRAP_OPTIONS = [RewardWeights, TrapPercentage, TrapWeights, SendTraps, SendTrapsTrapLink, ReceiveTraps, TrapLink, Gifting]
 
 
 def trap_slot_data(options) -> dict:
@@ -136,10 +163,15 @@ def trap_slot_data(options) -> dict:
     }
 
 
-def filler_or_trap(world, filler: str) -> str:
+def pick_reward(world) -> str:
+    weights = {name: w for name, w in world.options.reward_weights.value.items() if w > 0}
+    return world.random.choices(list(weights), list(weights.values()))[0] if weights else NOTHING
+
+
+def filler_or_trap(world) -> str:
     weights = {name: w for name, w in world.options.trap_weights.value.items() if w > 0}
 
     if weights and world.random.randrange(100) < world.options.trap_percentage.value:
         return world.random.choices(list(weights), list(weights.values()))[0]
 
-    return filler
+    return pick_reward(world)

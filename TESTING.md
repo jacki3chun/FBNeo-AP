@@ -24,6 +24,8 @@ Finding the addresses (tools/ramscan, see each game's `tools/ramscan/games/<rom>
 9. **Traps and boosts** (`tools/test_effects.lua` checks them): health and meter must be writable mid-fight.
    If the game has more than one meter value (stocks, levels), give the profile `drain_meter` and `fill_meter`
    hooks (Vampire Savior: stocks + meter). Note anything that undoes a write (red health, a meter recount).
+   The CPU's life and meter must be writable too (rewards): the meter hooks take the player base, and
+   `has_meter` / `meter_maxed` hooks tell the bridge when a reward is useful if the meter isn't one value.
 
 Bridge and AP tests (all required):
 
@@ -37,6 +39,7 @@ Bridge and AP tests (all required):
 | **Traps and boosts** | `tools/test_effects.lua` | hit (-10% life), heal, meter charge, meter drain, button jam, reversed controls (Right held reads as Left every frame, wears off after 15 s) |
 | Traps, gifts and TrapLink, both ways | two clients with `send_traps`, `receive_traps`, `trap_link` and `gifting` on | a lost round sends a trap that hits the other slot; a perfect sends a heal gift; a trap item in the pool hits once (not again on reconnect) |
 | DeathLink, both ways | two clients with `death_link: true` on one server | losing a fight kills the other slot, and the other way round |
+| **Rewards** | `tools/test_rewards.lua` | CPU Hit (-15% CPU life) goes through while Health Boost (P1 full) and CPU Meter Drain (CPU empty) wait; then each applies once useful: heal +30%, CPU meter to 0, P1 meter up |
 | **Goal only from real clears** | two clients, `collect_mode: auto`; player A finishes while some of B's "Clear with ..." checks hold A's items | B's goal does NOT complete when A's collect checks those locations; it completes only when B's game reports a clear. The goal must be counted from the game's events, never from checked locations (collect, release and `!send` check locations too) |
 | Tracker | open the client on a seed (free_pick and per_character) | buttons, super, characters, fights light up |
 | Played session | the user plays | it feels right; nothing the scripts missed |
@@ -124,3 +127,15 @@ game's own `clear` events (apworld/common/client.py `goal_counts`, shared by eve
 | Test | Result |
 |---|---|
 | Two clients (TrA ssf2t, TrB vsav), collect/release auto; 5 of TrB's clear checks hold TrA's items | TrA finished, collected (all 5 checked) and released: TrB did NOT complete. TrB's game then reported a clear: TrB completed |
+
+### Rewards (2026-12-13)
+Filler items became rewards: Health Boost, Meter Boost, CPU Hit, CPU Meter Drain (Training Session stays, weight 0).
+Boosts wait in the bridge until they help. `test_effects.lua` now hurts P1 before its heal step (heal waits otherwise).
+
+| Test | Result |
+|---|---|
+| `test_rewards.lua` ssf2t | ALL PASS: CPU 144 -> 123 past the waiting boosts; heal 72 -> 115; CPU meter emptied; P1 meter 0 -> 48 |
+| `test_rewards.lua` sfa2 | ALL PASS: CPU 144 -> 123; heal 72 -> 115; CPU meter emptied; P1 meter 0 -> 48 |
+| `test_rewards.lua` vsav | ALL PASS: CPU 288 -> 245; heal 144 -> 230; CPU stocks + meter emptied; P1 one stock (0 -> 152) |
+| Seed from the 3 example YAMLs | Generates; 49 rewards in the pool (14 Health, 11 Meter, 13 CPU Hit, 11 CPU Drain) |
+| Client (Alpha 2 slot), server `/send` of the 4 rewards + Training Session | 4 effects queued with stable ids; Training Session silent |

@@ -8,7 +8,7 @@ from worlds.LauncherComponents import Component, Type, components, launch_subpro
 
 from . import ids
 from .common import PROTOCOL_VERSION
-from .common.traps import filler_or_trap, trap_slot_data
+from .common.traps import filler_or_trap, pick_reward, trap_slot_data
 from .options import SSF2TOptions, option_groups
 
 GAME = ids.GAME
@@ -178,7 +178,7 @@ class SSF2TWorld(World):
     # ---- Items ----
 
     def create_item(self, name: str) -> SSF2TItem:
-        if name == ids.FILLER:
+        if name == ids.FILLER or name in ids.REWARDS:
             classification = ItemClassification.filler
         elif name in ids.TRAPS:
             classification = ItemClassification.trap
@@ -188,7 +188,7 @@ class SSF2TWorld(World):
         return SSF2TItem(name, classification, ids.ITEM_TABLE[name], self.player)
 
     def get_filler_item_name(self) -> str:
-        return ids.FILLER
+        return pick_reward(self)
 
     def _starting_button(self) -> str:
         choice = self.options.starting_button.value
@@ -256,7 +256,7 @@ class SSF2TWorld(World):
             self.multiworld.push_precollected(self.create_item(name))
 
         self.multiworld.itempool += [self.create_item(name) for name in pool]
-        self.multiworld.itempool += [self.create_item(filler_or_trap(self, ids.FILLER))
+        self.multiworld.itempool += [self.create_item(filler_or_trap(self))
                                     for _ in range(location_count - len(pool))]
 
     def set_rules(self) -> None:

@@ -30,6 +30,12 @@ The goal is to clear arcade with a set number of different characters.
 death you receive drops your fighter to 1 health in the next round. A loss caused by a received death isn't
 sent back.
 
+**Rewards**: your filler items help you in your next fights. **Health Boost** (+30% life), **Meter Boost**
+(super meter filled; Vampire Savior: one more Special Stock), **CPU Hit** (the CPU loses 15% life) and **CPU Meter
+Drain** (the CPU's meter emptied). Each waits until it helps: Health Boost until you've lost 30% of your life, Meter
+Boost until your meter isn't full and your super is unlocked, CPU Meter Drain until the CPU has meter.
+`reward_weights` sets how often each appears.
+
 **Traps and gifts** (like 3SX-AP):
 
 - Traps: **Hit Trap** (-10% life), **Meter Drain**, **Button Jam** (one button dead for 20 s) and **Reversed

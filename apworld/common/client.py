@@ -297,6 +297,9 @@ class FBNeoContext(CommonContext):
 
                 if new and self.slot_data.get("trap_link") and self._rate_ok(self.trap_send_times):
                     asyncio.create_task(self._send_traplink(name))
+            elif name in T.REWARDS:
+                # Rewards reach the game once, like traps (stable id), and wait there until they are useful
+                self.queue_effect(f"{self.room_seed}-{self.slot}-t{index}", T.REWARDS[name], f"{name} from {sender}")
             elif new and name != self.ids.FILLER:
                 self.queue_note(f"Got {name} from {sender}")
 

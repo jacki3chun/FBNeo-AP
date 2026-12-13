@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 from Options import Choice, DeathLink, DefaultOnToggle, OptionGroup, OptionSet, PerGameCommonOptions, Range, Toggle
 
-from .common.traps import (TRAP_OPTIONS, Gifting, ReceiveTraps, SendTraps, SendTrapsTrapLink, TrapLink,
+from .common.traps import (TRAP_OPTIONS, Gifting, ReceiveTraps, RewardWeights, SendTraps, SendTrapsTrapLink, TrapLink,
                            TrapPercentage, TrapWeights)
 from .ids import CHARACTERS
 
@@ -130,6 +130,7 @@ class SFA2Options(PerGameCommonOptions):
     goal_characters: GoalCharacters
     fight_requirement_scale: FightRequirementScale
     death_link: DeathLink
+    reward_weights: RewardWeights
     trap_percentage: TrapPercentage
     trap_weights: TrapWeights
     send_traps: SendTraps

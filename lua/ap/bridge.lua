@@ -19,8 +19,10 @@
 --   deaths_done.txt appended here: ids of deaths taken.
 --   effects.txt     written by the client: traps and gift boosts, "<id>|<kind>|<source>" per line.
 --                   hit (-10% life), drain (meter emptied), jam (a button dead 20 s),
---                   reverse (left/right swapped 15 s), heal (+30% life), charge (meter filled).
---                   Applied one at a time in a live round.
+--                   reverse (left/right swapped 15 s), heal (+30% life), charge (meter filled),
+--                   cpu_hit (CPU -15% life, never a KO), cpu_drain (CPU meter emptied).
+--                   Applied one at a time in a live round. Boosts wait until they help: heal until
+--                   P1 has lost 30%, charge until P1's meter isn't full, cpu_drain until the CPU has meter.
 --   effects_done.txt appended here: ids of effects applied.
 -- More events: setback (round lost; Vampire Savior: fight lost), success (perfect round; VSAV: fight
 -- won), both with why=<text>. The client sends traps on them (send_traps).
@@ -43,7 +45,7 @@ local effects_taken, pending_effects, effect_wait = {}, {}, 0
 local jam_button, jam_until, reverse_until = nil, 0, 0
 local JAM_FRAMES, REVERSE_FRAMES, EFFECT_GAP = 20 * 60, 15 * 60, 90
 local EFFECT_NAMES = {hit = "Hit Trap", drain = "Meter Drain", jam = "Button Jam", reverse = "Reversed Controls",
-  heal = "Heal", charge = "Meter Boost"}
+  heal = "Health Boost", charge = "Meter Boost", cpu_hit = "CPU Hit", cpu_drain = "CPU Meter Drain"}
 local current_notice, notice_left = nil, 0
 local status = ""
 local fighting, select_locked = false, false -- computed in after(), used by draw()
@@ -181,20 +183,42 @@ local function hold_select_timer()
   end
 end
 
-local function read_meter()
-  if prof.meter_word then return rw(p1(A.meter)) end
-  return rb(p1(A.meter))
+-- Meter of player n (1 = you, 2 = the CPU); profiles with an odd meter give hooks taking the player base
+local function read_meter(n)
+  local addr = B[n or 1] + A.meter
+  if prof.meter_word then return rw(addr) end
+  return rb(addr)
 end
-local function write_meter(v)
-  if prof.meter_word then ww(p1(A.meter), v) else wb(p1(A.meter), v) end
+local function write_meter(v, n)
+  local addr = B[n or 1] + A.meter
+  if prof.meter_word then ww(addr, v) else wb(addr, v) end
 end
-local function drain_meter()
-  if prof.drain_meter then return prof.drain_meter() end
-  write_meter(0)
+local function drain_meter(n)
+  if prof.drain_meter then return prof.drain_meter(B[n or 1]) end
+  write_meter(0, n)
 end
 local function fill_meter()
-  if prof.fill_meter then return prof.fill_meter() end
+  if prof.fill_meter then return prof.fill_meter(B[1]) end
   if read_meter() < prof.meter_full then write_meter(prof.meter_full) end
+end
+local function has_meter(n)
+  if prof.has_meter then return prof.has_meter(B[n]) end
+  return read_meter(n) > 0
+end
+local function meter_full(n)
+  if prof.meter_maxed then return prof.meter_maxed(B[n]) end
+  return read_meter(n) >= prof.meter_full - 1
+end
+local function alive(life) return life > 1 and life < 0x8000 end
+
+-- Boosts are held until they help; traps go right away
+local function effect_ready(kind, super_ok)
+  if kind == "heal" then return rw(p1(A.life)) <= prof.full_life - math.floor(prof.full_life * 3 / 10)
+  elseif kind == "charge" then return super_ok and not meter_full(1) -- a locked super caps it anyway
+  elseif kind == "cpu_drain" then return has_meter(2)
+  elseif kind == "cpu_hit" then return alive(rw(p2(A.life)))
+  end
+  return true
 end
 
 -- ---------- public ----------
@@ -218,7 +242,8 @@ function M.in_match() return in_match() end
 function M.state()
   return {notice = notice_left > 0 and current_notice or nil, notice_left = notice_left, queued = #notices,
     jam = jam_until > frame and jam_button or nil, reverse = reverse_until > frame, pending = #pending_effects,
-    meter = (prof.addr.meter and read_meter()) or nil}
+    meter = (prof.addr.meter and read_meter()) or nil, pending_kinds = (function()
+      local k = {}; for _, e in ipairs(pending_effects) do k[#k + 1] = e.kind end; return table.concat(k, ",") end)()}
 end
 
 -- Call once per frame before emulation, with any extra inputs to apply (may be nil).
@@ -284,8 +309,10 @@ function M.after()
   if effect_wait > 0 then effect_wait = effect_wait - 1 end
   if #pending_effects > 0 and effect_wait == 0 and is_human and in_match() then
     local life = rw(p1(A.life))
-    if life > 1 and life < 0x8000 then
-      local e = table.remove(pending_effects, 1)
+    local pick
+    for i, e in ipairs(pending_effects) do if effect_ready(e.kind, super_ok) then pick = i; break end end
+    if alive(life) and pick then
+      local e = table.remove(pending_effects, pick)
       local full = prof.full_life
       local text = EFFECT_NAMES[e.kind] or e.kind
       if e.kind == "hit" then
@@ -298,6 +325,13 @@ function M.after()
         drain_meter()
       elseif e.kind == "charge" then
         fill_meter()
+      elseif e.kind == "cpu_drain" then
+        drain_meter(2)
+      elseif e.kind == "cpu_hit" then
+        local cpu = rw(p2(A.life))
+        local new = math.max(1, cpu - math.floor(full * 15 / 100))
+        ww(p2(A.life), new)
+        if prof.life_backup and rw(p2(A.life) + prof.life_backup) > new then ww(p2(A.life) + prof.life_backup, new) end
       elseif e.kind == "jam" then
         local open = {}
         for _, b in ipairs(prof.buttons) do if unlocked_buttons[b.id] then open[#open + 1] = b end end
